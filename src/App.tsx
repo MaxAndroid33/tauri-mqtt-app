@@ -1,50 +1,60 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+import { listen } from '@tauri-apps/api/event'
+import { useEffect, useState } from 'react'
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+ function App() {
+  const [messages, setMessages] = useState<{ topic: string, payload: string }[]>([]);
+  const [command, setCommand] = useState('');
+  const [target, setTarget] = useState('sensor/1/cmd');
+
+  useEffect(() => {
+    listen<[string, string]>('sensor-data', (event) => {
+      const [topic, payload] = event.payload;
+      setMessages(prev => [...prev, { topic, payload }]);
+    });
+  }, []);
+
+  const sendCommand = async () => {
+    await invoke('send_command', { topic: target, message: command });
   }
-
+    const sendCommandToAll = async () => {
+  await invoke('send_command', {
+    topic: 'sensor/all/cmd',
+    message: 'restart',
+  });
+};
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div style={{ padding: 20 }}>
+      <h1>Sensor Dashboard</h1>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
+      <div>
         <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+          type="text"
+          value={target}
+          onChange={e => setTarget(e.target.value)}
+          placeholder="Target topic"
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+        <input
+          type="text"
+          value={command}
+          onChange={e => setCommand(e.target.value)}
+          placeholder="Command message"
+        />
+        <button onClick={sendCommandToAll}>Send TO ALL</button>
+        <button onClick={sendCommand}>Send</button>
+      </div>
+
+      <div>
+        <h2>Live Data</h2>
+        <ul>
+          {messages.map((msg, idx) => (
+            <li key={idx}><strong>{msg.topic}:</strong> {msg.payload}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 
